@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Product Benchmarking — Performance &amp; TCO</title>
+
+<!-- Chart.js via CDN (no build step required) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<style>
+  /* ============================================================
+     THEME / DESIGN TOKENS
+     YourProduct uses the accent (indigo/blue). Competitors are
+     muted neutrals so YourProduct visually "pops" everywhere.
+     ============================================================ */
+  :root {
+    --accent:        #4f46e5;   /* YourProduct — indigo */
+    --accent-soft:   #eef2ff;
+    --accent-border: #c7d2fe;
+    --accent-strong: #4338ca;
+
+    --neutral-1: #94a3b8;       /* competitor palette (muted slate) */
+    --neutral-2: #cbd5e1;
+    --neutral-3: #64748b;
+    --neutral-4: #b0b8c4;
+
+    --bg:        #f6f7fb;
+    --surface:   #ffffff;
+    --ink:       #0f172a;
+    --ink-soft:  #475569;
+    --ink-mute:  #94a3b8;
+    --line:      #e5e8ef;
+
+    --good:  #059669;
+    --bad:   #dc2626;
+
+    --shadow-sm: 0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.08);
+    --shadow-md: 0 4px 6px -1px rgba(15,23,42,.07), 0 10px 24px -8px rgba(15,23,42,.14);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                 Helvetica, Arial, "Inter", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ---------- Header ---------- */
+  header.app {
+    background: linear-gradient(120deg, #4f46e5 0%, #6366f1 45%, #7c3aed 100%);
+    color: #fff;
+    padding: 42px 24px 46px;
+    box-shadow: var(--shadow-md);
+  }
+  header.app .inner { max-width: 1180px; margin: 0 auto; }
+  header.app h1 {
+    margin: 0;
+    font-size: 30px;
+    letter-spacing: -0.02em;
+    font-weight: 750;
+  }
+  header.app p {
+    margin: 8px 0 0;
+    font-size: 15.5px;
+    color: rgba(255,255,255,.86);
+    max-width: 640px;
+  }
+  .badge-sample {
+    display: inline-block;
+    margin-top: 16px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.3);
+    color: #fff;
+    padding: 5px 11px;
+    border-radius: 999px;
+  }
+
+  /* ---------- Section scaffolding ---------- */
+  section { margin-top: 44px; }
+  .section-head { margin-bottom: 18px; }
+  .section-head h2 {
+    font-size: 21px;
+    margin: 0;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-head .kicker {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .section-head p { margin: 6px 0 0; color: var(--ink-soft); font-size: 14.5px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .card.pad { padding: 22px; }
+
+  /* ---------- Hero stat cards ---------- */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 18px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat::before {
+    content: "";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px; background: var(--accent);
+  }
+  .stat .label { font-size: 13px; color: var(--ink-soft); font-weight: 600; }
+  .stat .big {
+    font-size: 34px; font-weight: 780; letter-spacing: -0.02em;
+    margin: 8px 0 2px; color: var(--ink);
+  }
+  .stat .big.win { color: var(--good); }
+  .stat .sub { font-size: 12.5px; color: var(--ink-mute); }
+  .stat .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 700; margin-top: 8px;
+    padding: 3px 9px; border-radius: 999px;
+    background: #ecfdf5; color: var(--good);
+  }
+  .stat .chip.down { background: #fef2f2; color: var(--bad); }
+
+  /* ---------- Charts ---------- */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 18px;
+  }
+  .chart-card { padding: 18px 18px 8px; }
+  .chart-card h3 {
+    margin: 0 0 2px; font-size: 15px; font-weight: 700;
+  }
+  .chart-card .hint { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-mute); }
+  .chart-holder { position: relative; height: 260px; }
+  .chart-holder.tall { height: 320px; }
+
+  /* ---------- Tables ---------- */
+  .table-scroll { overflow-x: auto; border-radius: var(--radius); }
+  table.data {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    background: var(--surface);
+    min-width: 640px;
+  }
+  table.data th, table.data td {
+    padding: 12px 14px;
+    text-align: right;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  table.data th:first-child, table.data td:first-child {
+    text-align: left;
+    font-weight: 600;
+    position: sticky; left: 0;
+    background: inherit;
+  }
+  table.data thead th {
+    background: #f8fafc;
+    color: var(--ink-soft);
+    font-weight: 700;
+    font-size: 12.5px;
+    letter-spacing: .02em;
+    border-bottom: 2px solid var(--line);
+  }
+  table.data tbody tr:hover { background: #fbfcfe; }
+  /* Highlight the YourProduct column/row */
+  table.data .isYours {
+    background: var(--accent-soft) !important;
+    color: var(--accent-strong);
+    font-weight: 700;
+  }
+  table.data thead th.isYours {
+    background: var(--accent) !important;
+    color: #fff;
+  }
+  .prod-dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+    margin-right: 8px; vertical-align: middle;
+  }
+  .best-tag {
+    font-size: 10.5px; font-weight: 700; color: var(--good);
+    background: #ecfdf5; padding: 1px 6px; border-radius: 5px; margin-left: 6px;
+  }
+
+  /* ---------- Editable data panel ---------- */
+  .editor-toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    margin-bottom: 16px;
+  }
+  .btn {
+    font: inherit; font-weight: 650; font-size: 14px;
+    border-radius: 10px; padding: 10px 16px; cursor: pointer;
+    border: 1px solid transparent; transition: .15s;
+  }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-strong); }
+  .btn.ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--neutral-1); }
+  .editor-note { font-size: 13px; color: var(--ink-mute); margin-left: auto; }
+
+  table.editor {
+    width: 100%; border-collapse: collapse; font-size: 13.5px;
+    min-width: 720px;
+  }
+  table.editor th, table.editor td {
+    border: 1px solid var(--line); padding: 6px 8px; text-align: center;
+  }
+  table.editor thead th {
+    background: #f8fafc; font-size: 12px; color: var(--ink-soft);
+    position: sticky; top: 0; z-index: 1;
+  }
+  table.editor thead th.isYours { background: var(--accent); color: #fff; }
+  table.editor td:first-child, table.editor th:first-child {
+    text-align: left; background: #f8fafc; font-weight: 600;
+    color: var(--ink-soft); white-space: nowrap;
+  }
+  table.editor input {
+    width: 92px; border: 1px solid transparent; border-radius: 6px;
+    padding: 6px 8px; font: inherit; text-align: right;
+    background: transparent; color: var(--ink);
+  }
+  table.editor input:hover { border-color: var(--line); }
+  table.editor input:focus {
+    outline: none; border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  table.editor col.isYours { background: var(--accent-soft); }
+  .grp-row td {
+    background: #eef2f7; font-weight: 700; text-align: left;
+    color: var(--ink-soft); font-size: 12px; letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+
+  footer.app {
+    margin-top: 56px; text-align: center;
+    color: var(--ink-mute); font-size: 12.5px;
+  }
+
+  @media (max-width: 640px) {
+    header.app h1 { font-size: 24px; }
+    .chart-holder { height: 240px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="app">
+  <div class="inner">
+    <h1>Product Benchmarking — Performance &amp; TCO</h1>
+    <p>An interactive analyst-style comparison of <strong>YourProduct</strong> against four
+       competitors across performance and 3-year total cost of ownership. Edit any number
+       in the data panel below and every chart and table updates instantly.</p>
+    <span class="badge-sample">Sample / placeholder data — edit below</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ============================ HERO STATS ============================ -->
+  <section id="hero">
+    <div class="section-head">
+      <span class="kicker">At a glance</span>
+      <h2>YourProduct vs. best competitor</h2>
+      <p>Headline advantages computed live from the data below.</p>
+    </div>
+    <div class="hero-grid" id="heroGrid"><!-- populated by JS --></div>
+  </section>
+
+  <!-- ============================ PERFORMANCE ============================ -->
+  <section id="performance">
+    <div class="section-head">
+      <span class="kicker">Section 01</span>
+      <h2>Performance</h2>
+      <p>Throughput and benchmark score: higher is better. Latency: lower is better.</p>
+    </div>
+
+    <div class="chart-grid" style="margin-bottom:18px;">
+      <div class="card chart-card">
+        <h3>Throughput</h3>
+        <p class="hint">Requests / second — higher is better ▲</p>
+        <div class="chart-holder"><canvas id="chartThroughput"></canvas></div>
+      </div>
+      <div class="card chart-card">
+        <h3>Benchmark Score</h3>
+        <p class="hint">Composite 0–100 — higher is better ▲</p>
+        <div class="chart-holder"><canvas id="chartScore"></canvas></div>
+      </div>
+      <div class="card chart-card">
+        <h3>Average Latency</h3>
+        <p class="hint">Milliseconds — <strong>lower is better ▼</strong></p>
+        <div class="chart-holder"><canvas id="chartLatency"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card table-scroll">
+      <table class="data" id="perfTable"><!-- populated by JS --></table>
+    </div>
+  </section>
+
+  <!-- ============================ TCO ============================ -->
+  <section id="tco">
+    <div class="section-head">
+      <span class="kicker">Section 02</span>
+      <h2>Total Cost of Ownership</h2>
+      <p>3-year total cost broken into license, infrastructure, implementation,
+         maintenance and support. Lower is better ▼.</p>
+    </div>
+
+    <div class="chart-grid" style="margin-bottom:18px;">
+      <div class="card chart-card" style="grid-column: 1 / -1;">
+        <h3>3-Year TCO Breakdown</h3>
+        <p class="hint">Stacked cost components per product (USD) — lower total is better ▼</p>
+        <div class="chart-holder tall"><canvas id="chartTco"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card table-scroll">
+      <table class="data" id="tcoTable"><!-- populated by JS --></table>
+    </div>
+  </section>
+
+  <!-- ============================ EDITABLE DATA PANEL ============================ -->
+  <section id="editor">
+    <div class="section-head">
+      <span class="kicker">Section 03</span>
+      <h2>Edit the data</h2>
+      <p>Change any value below — charts &amp; tables re-render live as you type.
+         The <strong>YourProduct</strong> column is highlighted.</p>
+    </div>
+
+    <div class="card pad">
+      <div class="editor-toolbar">
+        <button class="btn primary" id="btnUpdate">Update all charts &amp; tables</button>
+        <button class="btn ghost" id="btnReset">Reset to sample data</button>
+        <span class="editor-note">Tip: values update automatically as you type.</span>
+      </div>
+      <div class="table-scroll">
+        <table class="editor" id="editorTable"><!-- populated by JS --></table>
+      </div>
+    </div>
+  </section>
+
+  <footer class="app">
+    Built as a self-contained single-page app · Chart.js · All figures are illustrative sample data.
+  </footer>
+</div>
+
+<script>
+/* ================================================================
+   BENCHMARK_DATA  ← ★ EDIT YOUR NUMBERS HERE ★
+   ----------------------------------------------------------------
+   This is the single source of truth for the whole app. Change any
+   number here (or use the on-page editor in Section 03) and every
+   chart / table / stat re-renders.
+
+   • products[]  order controls display order. Set `isYours: true`
+     on exactly ONE product — that one gets the accent highlight.
+   • performance metrics:
+       throughput     req/sec   (higher is better)
+       avgLatency     ms        (lower is better)
+       uptime         %         (higher is better)
+       benchmarkScore 0-100     (higher is better)
+   • tco  = 3-year cost components in USD (lower is better).
+            The total is computed automatically as the sum of the
+            five components — do NOT store a total here.
+   ================================================================ */
+const BENCHMARK_DATA = {
+  products: [
+    {
+      id: "yours",  name: "YourProduct",  isYours: true,
+      performance: { throughput: 18500, avgLatency: 42, uptime: 99.98, benchmarkScore: 94 },
+      tco:         { license: 210000, infrastructure: 145000, implementation: 60000, maintenance: 55000, support: 40000 }
+    },
+    {
+      id: "compA",  name: "Competitor A", isYours: false,
+      performance: { throughput: 15200, avgLatency: 58, uptime: 99.90, benchmarkScore: 82 },
+      tco:         { license: 320000, infrastructure: 180000, implementation: 90000, maintenance: 80000, support: 70000 }
+    },
+    {
+      id: "compB",  name: "Competitor B", isYours: false,
+      performance: { throughput: 12800, avgLatency: 73, uptime: 99.85, benchmarkScore: 76 },
+      tco:         { license: 280000, infrastructure: 210000, implementation: 110000, maintenance: 95000, support: 60000 }
+    },
+    {
+      id: "compC",  name: "Competitor C", isYours: false,
+      performance: { throughput: 16900, avgLatency: 51, uptime: 99.95, benchmarkScore: 88 },
+      tco:         { license: 260000, infrastructure: 160000, implementation: 75000, maintenance: 70000, support: 55000 }
+    },
+    {
+      id: "compD",  name: "Competitor D", isYours: false,
+      performance: { throughput: 9800, avgLatency: 95, uptime: 99.70, benchmarkScore: 68 },
+      tco:         { license: 190000, infrastructure: 240000, implementation: 130000, maintenance: 120000, support: 85000 }
+    }
+  ]
+};
+
+/* ---- metric metadata: labels, formatting, and direction ---- */
+const PERF_METRICS = [
+  { key: "throughput",     label: "Throughput (req/s)", higherBetter: true,  fmt: v => Math.round(v).toLocaleString() },
+  { key: "avgLatency",     label: "Avg latency (ms)",   higherBetter: false, fmt: v => v.toLocaleString() + " ms" },
+  { key: "uptime",         label: "Uptime (%)",         higherBetter: true,  fmt: v => v.toFixed(2) + "%" },
+  { key: "benchmarkScore", label: "Benchmark score",    higherBetter: true,  fmt: v => Math.round(v) + " / 100" }
+];
+const TCO_COMPONENTS = [
+  { key: "license",        label: "License" },
+  { key: "infrastructure", label: "Infrastructure" },
+  { key: "implementation", label: "Implementation" },
+  { key: "maintenance",    label: "Maintenance" },
+  { key: "support",        label: "Support" }
+];
+
+/* ---- color palette: YourProduct = accent, competitors = muted ---- */
+const ACCENT = "#4f46e5";
+const COMPETITOR_COLORS = ["#94a3b8", "#cbd5e1", "#64748b", "#a5b4c4"];
+/* stacked TCO component colors (accent-tinted ramp) */
+const TCO_COLORS = {
+  license:        "#4f46e5",
+  infrastructure: "#7c3aed",
+  implementation: "#a78bfa",
+  maintenance:    "#f59e0b",
+  support:        "#38bdf8"
+};
+
+/* ================================================================
+   WORKING STATE  — a deep clone we mutate via the editor.
+   ================================================================ */
+let data = structuredClone(BENCHMARK_DATA);
+const charts = {};   // holds Chart.js instances so we can update/destroy
+
+const $  = sel => document.querySelector(sel);
+const usd = v => "$" + Math.round(v).toLocaleString();
+const usdK = v => "$" + (v / 1000).toFixed(0) + "K";
+const tcoTotal = p => TCO_COMPONENTS.reduce((s, c) => s + (Number(p.tco[c.key]) || 0), 0);
+const colorFor = (p, i) => p.isYours ? ACCENT : COMPETITOR_COLORS[i % COMPETITOR_COLORS.length];
+const yours = () => data.products.find(p => p.isYours);
+
+/* helper: best value across products for a perf metric key */
+function bestPerf(key, higherBetter) {
+  const vals = data.products.map(p => Number(p.performance[key]));
+  return higherBetter ? Math.max(...vals) : Math.min(...vals);
+}
+
+/* ================================================================
+   HERO STAT CARDS
+   ================================================================ */
+function renderHero() {
+  const grid = $("#heroGrid");
+  const me = yours();
+  const competitors = data.products.filter(p => !p.isYours);
+
+  // best competitor per metric
+  const bestCompThroughput = Math.max(...competitors.map(p => p.performance.throughput));
+  const bestCompLatency    = Math.min(...competitors.map(p => p.performance.avgLatency));
+  const bestCompScore      = Math.max(...competitors.map(p => p.performance.benchmarkScore));
+  const lowestCompTco      = Math.min(...competitors.map(p => tcoTotal(p)));
+  const myTco              = tcoTotal(me);
+
+  const thrPct = ((me.performance.throughput - bestCompThroughput) / bestCompThroughput) * 100;
+  const latPct = ((bestCompLatency - me.performance.avgLatency) / bestCompLatency) * 100; // lower better
+  const tcoPct = ((lowestCompTco - myTco) / lowestCompTco) * 100;                          // lower better
+  const scoreGap = me.performance.benchmarkScore - bestCompScore;
+
+  const cards = [
+    {
+      label: "Throughput vs. best competitor",
+      big: (thrPct >= 0 ? "+" : "") + thrPct.toFixed(0) + "%",
+      win: thrPct >= 0,
+      sub: `${me.performance.throughput.toLocaleString()} vs ${bestCompThroughput.toLocaleString()} req/s`
+    },
+    {
+      label: "Latency vs. best competitor",
+      big: (latPct >= 0 ? "-" : "+") + Math.abs(latPct).toFixed(0) + "%",
+      win: latPct >= 0,
+      sub: `${me.performance.avgLatency} ms vs ${bestCompLatency} ms (lower is better)`
+    },
+    {
+      label: "3-yr TCO vs. cheapest competitor",
+      big: (tcoPct >= 0 ? "-" : "+") + Math.abs(tcoPct).toFixed(0) + "%",
+      win: tcoPct >= 0,
+      sub: `${usdK(myTco)} vs ${usdK(lowestCompTco)} total`
+    },
+    {
+      label: "Benchmark score lead",
+      big: (scoreGap >= 0 ? "+" : "") + scoreGap.toFixed(0) + " pts",
+      win: scoreGap >= 0,
+      sub: `${me.performance.benchmarkScore} vs ${bestCompScore} / 100`
+    }
+  ];
+
+  grid.innerHTML = cards.map(c => `
+    <div class="stat">
+      <div class="label">${c.label}</div>
+      <div class="big ${c.win ? "win" : ""}">${c.big}</div>
+      <div class="sub">${c.sub}</div>
+      <span class="chip ${c.win ? "" : "down"}">${c.win ? "▲ advantage" : "▼ behind"}</span>
+    </div>
+  `).join("");
+}
+
+/* ================================================================
+   PERFORMANCE TABLE  (metrics as rows, products as columns)
+   ================================================================ */
+function renderPerfTable() {
+  const t = $("#perfTable");
+  const head = `<thead><tr><th>Metric</th>${
+    data.products.map((p,i) => `<th class="${p.isYours ? "isYours" : ""}">
+      <span class="prod-dot" style="background:${colorFor(p,i)}"></span>${p.name}</th>`).join("")
+  }</tr></thead>`;
+
+  const rows = PERF_METRICS.map(m => {
+    const best = bestPerf(m.key, m.higherBetter);
+    const cells = data.products.map(p => {
+      const v = Number(p.performance[m.key]);
+      const isBest = v === best;
+      return `<td class="${p.isYours ? "isYours" : ""}">
+        ${m.fmt(v)}${isBest ? '<span class="best-tag">BEST</span>' : ""}</td>`;
+    }).join("");
+    return `<tr><td>${m.label} ${m.higherBetter ? "▲" : "▼"}</td>${cells}</tr>`;
+  }).join("");
+
+  t.innerHTML = head + `<tbody>${rows}</tbody>`;
+}
+
+/* ================================================================
+   TCO TABLE  (components as rows + total, products as columns)
+   ================================================================ */
+function renderTcoTable() {
+  const t = $("#tcoTable");
+  const head = `<thead><tr><th>Cost component (3-yr)</th>${
+    data.products.map((p,i) => `<th class="${p.isYours ? "isYours" : ""}">
+      <span class="prod-dot" style="background:${colorFor(p,i)}"></span>${p.name}</th>`).join("")
+  }</tr></thead>`;
+
+  const compRows = TCO_COMPONENTS.map(c => {
+    const cells = data.products.map(p =>
+      `<td class="${p.isYours ? "isYours" : ""}">${usd(p.tco[c.key])}</td>`).join("");
+    return `<tr><td>${c.label}</td>${cells}</tr>`;
+  }).join("");
+
+  const lowestTotal = Math.min(...data.products.map(p => tcoTotal(p)));
+  const totalCells = data.products.map(p => {
+    const tot = tcoTotal(p);
+    const isBest = tot === lowestTotal;
+    return `<td class="${p.isYours ? "isYours" : ""}" style="border-top:2px solid var(--line);font-weight:800;">
+      ${usd(tot)}${isBest ? '<span class="best-tag">LOWEST</span>' : ""}</td>`;
+  }).join("");
+
+  t.innerHTML = head + `<tbody>${compRows}
+    <tr><td style="border-top:2px solid var(--line);font-weight:800;">3-year total ▼</td>${totalCells}</tr>
+  </tbody>`;
+}
+
+/* ================================================================
+   CHARTS
+   ================================================================ */
+function makeOrUpdateBar(key, canvasId, metricKey, label, unitSuffix) {
+  const labels = data.products.map(p => p.name);
+  const values = data.products.map(p => Number(p.performance[metricKey]));
+  const colors = data.products.map((p,i) => colorFor(p,i));
+  const borders = data.products.map(p => p.isYours ? "#3730a3" : "rgba(0,0,0,.06)");
+
+  const cfg = {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label, data: values,
+        backgroundColor: colors, borderColor: borders, borderWidth: 1.5,
+        borderRadius: 6, maxBarThickness: 64
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ` ${c.parsed.y.toLocaleString()}${unitSuffix || ""}` } }
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: "#eef1f6" }, ticks: { color: "#64748b" } },
+        x: { grid: { display: false }, ticks: { color: "#334155", font: { weight: "600" } } }
+      }
+    }
+  };
+
+  if (charts[key]) {
+    charts[key].data = cfg.data;
+    charts[key].update();
+  } else {
+    charts[key] = new Chart(document.getElementById(canvasId), cfg);
+  }
+}
+
+function renderCharts() {
+  makeOrUpdateBar("throughput", "chartThroughput", "throughput", "Throughput", " req/s");
+  makeOrUpdateBar("score",      "chartScore",      "benchmarkScore", "Score", " / 100");
+  makeOrUpdateBar("latency",    "chartLatency",    "avgLatency", "Latency", " ms");
+
+  // ---- stacked TCO bar ----
+  const labels = data.products.map(p => p.name);
+  const datasets = TCO_COMPONENTS.map(c => ({
+    label: c.label,
+    data: data.products.map(p => Number(p.tco[c.key])),
+    backgroundColor: TCO_COLORS[c.key],
+    borderColor: "rgba(255,255,255,.65)", borderWidth: 1,
+    stack: "tco", maxBarThickness: 80
+  }));
+
+  const tcoCfg = {
+    type: "bar",
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 12, padding: 14, color: "#475569" } },
+        tooltip: {
+          callbacks: {
+            label: c => ` ${c.dataset.label}: ${usd(c.parsed.y)}`,
+            footer: items => "Total: " + usd(items.reduce((s,i)=>s+i.parsed.y,0))
+          }
+        }
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: "#334155", font: { weight: "600" } } },
+        y: { stacked: true, beginAtZero: true, grid: { color: "#eef1f6" },
+             ticks: { color: "#64748b", callback: v => "$" + (v/1000) + "K" } }
+      }
+    }
+  };
+
+  if (charts.tco) { charts.tco.data = tcoCfg.data; charts.tco.update(); }
+  else charts.tco = new Chart(document.getElementById("chartTco"), tcoCfg);
+}
+
+/* ================================================================
+   EDITABLE DATA PANEL  (Section 03)
+   Builds an <input>-based grid. Products = columns, metrics = rows.
+   ================================================================ */
+function renderEditor() {
+  const t = $("#editorTable");
+
+  // colgroup so we can tint the YourProduct column
+  const cols = `<colgroup><col>${
+    data.products.map(p => `<col class="${p.isYours ? "isYours" : ""}">`).join("")
+  }</colgroup>`;
+
+  const head = `<thead><tr><th>Metric \\ Product</th>${
+    data.products.map(p => `<th class="${p.isYours ? "isYours" : ""}">${p.name}</th>`).join("")
+  }</tr></thead>`;
+
+  const inputCell = (pIdx, group, key, val, step) =>
+    `<td><input type="number" step="${step}" value="${val}"
+        data-p="${pIdx}" data-group="${group}" data-key="${key}"></td>`;
+
+  // performance rows
+  let body = `<tr class="grp-row"><td colspan="${data.products.length+1}">Performance</td></tr>`;
+  PERF_METRICS.forEach(m => {
+    const step = m.key === "uptime" ? "0.01" : "1";
+    body += `<tr><td>${m.label}</td>${
+      data.products.map((p,i) => inputCell(i, "performance", m.key, p.performance[m.key], step)).join("")
+    }</tr>`;
+  });
+
+  // tco rows
+  body += `<tr class="grp-row"><td colspan="${data.products.length+1}">3-Year TCO components (USD)</td></tr>`;
+  TCO_COMPONENTS.forEach(c => {
+    body += `<tr><td>${c.label}</td>${
+      data.products.map((p,i) => inputCell(i, "tco", c.key, p.tco[c.key], "1000")).join("")
+    }</tr>`;
+  });
+
+  t.innerHTML = cols + head + `<tbody>${body}</tbody>`;
+
+  // live update on typing
+  t.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const p = data.products[+inp.dataset.p];
+      const v = parseFloat(inp.value);
+      p[inp.dataset.group][inp.dataset.key] = isNaN(v) ? 0 : v;
+      renderAllExceptEditor();
+    });
+  });
+}
+
+/* ================================================================
+   RENDER ORCHESTRATION
+   ================================================================ */
+function renderAllExceptEditor() {
+  renderHero();
+  renderPerfTable();
+  renderTcoTable();
+  renderCharts();
+}
+function renderAll() {
+  renderAllExceptEditor();
+  renderEditor();
+}
+
+/* ---- buttons ---- */
+$("#btnUpdate").addEventListener("click", renderAllExceptEditor);
+$("#btnReset").addEventListener("click", () => {
+  data = structuredClone(BENCHMARK_DATA);
+  renderAll();
+});
+
+/* ---- boot ---- */
+renderAll();
+</script>
+</body>
+</html>
